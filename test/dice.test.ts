@@ -15,7 +15,7 @@ import { KNOCKS, makeTake, type KnockId } from '../src/knock.ts';
 import { FLARE, makeFlare } from '../src/flare.ts';
 import { hasFire, hasWater, isFire, isWater } from '../src/spots.ts';
 import { readVersion } from '../src/update.ts';
-import { readScenery, SCENERIES, sceneryPicture } from '../src/scenery.ts';
+import { bounceOf, readScenery, SCENERIES, sceneryPicture } from '../src/scenery.ts';
 
 /** Random numbers that are the same every run (mulberry32), so the test can't fail by bad luck. */
 function seeded(seed: number): () => number {
@@ -88,6 +88,35 @@ function endsWell(type: DieType, r: Roll) {
   assert.ok(Math.abs(position[1] - shapeOf(type).rest) < 1e-6, `${type} lies on the table`);
   assert.ok(PHONE.every((w) => position[0] * w.nx + position[2] * w.nz < w.far + 0.05), `${type} stays in view`);
 }
+
+test('on a cutting mat dice bounce lower and less often than on wood, and stay just as fair', () => {
+  const random = seeded(27);
+  /** How often a D20 or D8 leaves the ground in 60 rolls, and how high it gets the first time, all added up. */
+  const bounces = (bounce: number) => {
+    let [times, first] = [0, 0];
+    for (const type of ['d20', 'd8'] as const) for (let i = 0; i < 30; i++) {
+      const r = rollDie(type, 16, random, undefined, bounce);
+      const heights: number[] = [];
+      let high = 0;
+      for (let t = r.touches; t < r.seconds; t += 1 / 120) {
+        const { position, rotation } = r.at(t);
+        const low = position[1] + Math.min(...shapeOf(type).corners.map((c) => rotate(rotation, c)[1]));
+        if (low > 0.02) high = Math.max(high, low);
+        else { if (high > 0.12) heights.push(high); high = 0; }
+      }
+      times += heights.length;
+      first += heights[0] ?? 0;
+    }
+    return { times, first };
+  };
+  const [wood, mat] = [bounces(bounceOf('table')), bounces(bounceOf('mat'))];
+  assert.ok(mat.times < wood.times - 30 && mat.first < wood.first * 0.75, `${mat.times} bounces up to ${mat.first}, on wood ${wood.times} up to ${wood.first}`);
+  for (const [type, many] of ALL) {
+    const counts = Array<number>(many + 1).fill(0);
+    for (let i = 0; i < 60 * many; i++) counts[rollDie(type, 16, random, undefined, bounceOf('mat')).number]!++;
+    assert.ok(uneven(counts) < LIMIT[many]!, `${type}: ${counts.slice(1).join(' ')}`);
+  }
+});
 
 test('dice rolled together hit each other, stop flat on the table next to each other, and are fair', () => {
   const random = seeded(11);
@@ -747,7 +776,7 @@ test('a wet cloth muffles a hit: it starts more slowly than on the bare table, a
   assert.ok(cloth.pitch < dry.pitch / 3, `pitch: ${cloth.pitch} and ${dry.pitch}`);
 });
 
-test('a hit on soil or grass starts softly and only gets softer after that, so nothing in it sounds like an echo', () => {
+test('a hit on soil, grass or a cutting mat starts softly and only gets softer after that, so nothing in it sounds like an echo', () => {
   const random = seeded(14);
   /** How much of the first 5 milliseconds is in the first one. */
   const early = (id: KnockId) => {
@@ -755,7 +784,7 @@ test('a hit on soil or grass starts softly and only gets softer after that, so n
     for (let n = 0; n < 40; n++) makeTake(id, false, random).subarray(0, 220).forEach((x, i) => { all += x * x; if (i < 44) first += x * x; });
     return first / all;
   };
-  for (const id of ['soil', 'grass'] as const) {
+  for (const id of ['soil', 'grass', 'mat'] as const) {
     /** How loud each 5 milliseconds of the sound are, over 40 takes. */
     const parts = Array<number>(16).fill(0);
     for (let n = 0; n < 40; n++) makeTake(id, false, random).subarray(0, 16 * 220).forEach((x, i) => { parts[Math.floor(i / 220)]! += x * x; });

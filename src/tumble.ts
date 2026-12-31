@@ -9,7 +9,7 @@
 //
 // It stays fair because the tilt comes after chance: a die that was held up close falls down turning at random, so that every
 // side is as likely as the others when it lands. Which number is where makes no difference to what happens then.
-import { addScaled, blend, cross, dot, ease, flatEnd, GRAVITY, liesFlat, makeBody, mulQuat, nearby, pairUp, randomRotation, reachOf, rotate, shapeOf, shove, speedAt, STEP, stepAll, topSide, unit, unitQuat, type Body, type DieType, type Impact, type Motion, type Pair, type Quat, type Vec3, type Wall } from './physics.ts';
+import { addScaled, blend, BOUNCE, cross, dot, ease, flatEnd, GRAVITY, liesFlat, makeBody, mulQuat, nearby, pairUp, randomRotation, reachOf, rotate, shapeOf, shove, speedAt, STEP, stepAll, topSide, unit, unitQuat, type Body, type DieType, type Impact, type Motion, type Pair, type Quat, type Vec3, type Wall } from './physics.ts';
 
 /** How far the table leans to the right (x) and toward the viewer (z), see tilt.ts. */
 interface Lean { x: number; z: number }
@@ -154,15 +154,15 @@ export interface Tumble {
 /**
  * Puts dice on a table that starts to lean. The ones that don't rest go on moving as they did. A die that was held up close
  * falls down first, to the place `onto` on the table, and only then goes where the table leans. `fair`: whether its number came from a roll.
- * With a `glass` the dice can also lie on that, and do from the start when `over`.
+ * With a `glass` the dice can also lie on that, and do from the start when `over`. `bounce`: how much speed a hit on the table gives back.
  */
-export function makeTumble(dice: { type: DieType; motion: Motion; rests: boolean; fair?: boolean; onto?: Vec3 }[], edges: Wall[], leaning: Lean, random: () => number = Math.random, glass: Glass | null = null, over = false): Tumble {
+export function makeTumble(dice: { type: DieType; motion: Motion; rests: boolean; fair?: boolean; onto?: Vec3 }[], edges: Wall[], leaning: Lean, random: () => number = Math.random, glass: Glass | null = null, over = false, bounce = BOUNCE): Tumble {
   over &&= Boolean(glass);
   let walls = over ? glass!.walls : edges;
   let lean = seen(leaning);
   let loose = dice.map(({ type, motion, rests, fair = true, onto }): Loose => {
     const start = over ? toGlass(motion) : motion;
-    const body = makeBody({ shape: shapeOf(type), start });
+    const body = makeBody({ shape: shapeOf(type), start, bounce: over ? BOUNCE : bounce });
     body.rests = rests && !onto;
     const l: Loose = { body, fair, down: -Infinity, time: 0, pushed: COCKED, heard: RATTLE, leaning: 0, below: false, fall: null };
     if (onto && over) {
@@ -223,6 +223,7 @@ export function makeTumble(dice: { type: DieType; motion: Motion; rests: boolean
       [l.down, l.time, l.leaning, l.below] = [-Infinity, 0, 0, false];
     }
     over = !over;
+    for (const { body } of loose) body.bounce = over ? BOUNCE : bounce; // (the glass is as hard in every scenery)
     walls = over ? glass!.walls : edges;
     quiet = since = 0;
   }

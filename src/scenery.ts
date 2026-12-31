@@ -1,11 +1,12 @@
 // The scenery: a button in the upper right corner with a choice of backgrounds. "Firelight" is the dark
 // game table that styles.css draws. The others are pictures in site/scenery, made by
 // scripts/make-sceneries.mjs, which are only downloaded when somebody chooses them. The choice is
-// remembered in this browser. The dice sound different on each kind of ground.
+// remembered in this browser. The dice sound different on each kind of ground, and on a soft one they bounce less.
 import type { KnockId } from './knock.js';
 import { escapeCloses } from './panels.ts';
+import { BOUNCE } from './physics.ts';
 
-/** The sceneries to choose from. The first one has no picture of its own: it's the page as it always was. `edge` is the average colour along the top of the picture, for an iPhone's status bar. `knock` is what dice sound like on it (src/knock.ts). */
+/** The sceneries to choose from. The first one has no picture of its own: it's the page as it always was. `edge` is the average colour along the top of the picture, for an iPhone's status bar. `knock` is what dice sound like on it (src/knock.ts). `bounce`, only where it isn't the usual 0.42: how much speed a hit on this ground gives back (BOUNCE in src/physics.ts). */
 export const SCENERIES = [
   { id: 'default', name: 'Firelight', edge: '#190f27', knock: 'cloth' },
   { id: 'map', name: 'Map', edge: '#906033', knock: 'cloth' },
@@ -15,12 +16,20 @@ export const SCENERIES = [
   { id: 'temple', name: 'Temple', edge: '#312b24', knock: 'stone' },
   { id: 'table', name: 'Table', edge: '#322117', knock: 'wood' },
   { id: 'tavern', name: 'Tavern', edge: '#22120c', knock: 'wood' },
-] as const satisfies { id: string; name: string; edge: string; knock: KnockId }[];
+  // (Soft PVC swallows more of a hit than wood does: a die's first bounce is a bit over half as high, and most dice make about one less.)
+  { id: 'mat', name: 'Cutting mat', edge: '#0e2d28', knock: 'mat', bounce: 0.25 },
+] as const satisfies { id: string; name: string; edge: string; knock: KnockId; bounce?: number }[];
 /** The name a scenery is saved and filed under. */
 export type SceneryId = (typeof SCENERIES)[number]['id'];
 
 /** What dice sound like in a scenery. */
 export const knockOf = (id: SceneryId): KnockId => SCENERIES.find((s) => s.id === id)!.knock;
+
+/** How much speed a hit on the ground of a scenery gives back. */
+export const bounceOf = (id: SceneryId): number => {
+  const s = SCENERIES.find((x) => x.id === id)!;
+  return 'bounce' in s ? s.bounce : BOUNCE;
+};
 
 /** Where the choice is kept in this browser. */
 const SCENERY_KEY = 'polydice-goblin.scenery';

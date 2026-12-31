@@ -6,7 +6,7 @@ A web page with 3D dice to roll, grab and throw. There is no server and no frame
 
 - **All seven dice of a tabletop set:** D4, D6, D8, D10, D% (tens), D12 and D20, up to six at once, or up to a hundred with the limit off.
 - **22 looks**, from Confetti to Stardust, drawn by the graphics chip. Every die can have its own.
-- **Eight sceneries** behind the dice: firelight on a dark table, a map, a forest, a town, a dungeon, a temple, a wooden table and a tavern.
+- **Nine sceneries** behind the dice: firelight on a dark table, a map, a forest, a town, a dungeon, a temple, a wooden table, a tavern and a cutting mat, on which the dice bounce less.
 - **Fair rolls.** Every throw is a real physics simulation in which the dice also bump into each other, and whatever lands on top is the result. The tests check this for every die.
 - **Fits every screen**, from a phone to a 4K screen lying on a game table, where the dice and buttons grow along.
 - **Extras:** a bonus or penalty (D20 + 5), advantage or disadvantage (two D20s, the higher or the lower one counts), shake to roll and gravity on a phone (tilt, flick or swing it, and the dice roll that way), a list of your last 20 rolls, statistics of your D20s (the average, and how many natural 20s and 1s), and your own saved rolls, such as "Sword attack".
@@ -68,7 +68,7 @@ A roll goes through the files in this order:
 3. `src/physics.ts` works out the whole roll before anything is drawn: where each die is at every moment, when it hits the table or another die, and which number ends on top. When you throw a die at others, the roll is worked out again from that moment on. A slow device therefore skips pictures but never changes a result.
    With gravity switched on, nobody knows up front how the phone will be tilted, so then `src/tumble.ts` takes the same steps while you watch, a few for each picture. Moving the phone works like moving a jar with dice in it: its sensor tells how quickly its speed changes, and the dice feel a push the other way, about as strong as real ones of 16 millimetres would. With "Overhead" the glass can be the floor and the table the lid: then all sums are done as seen from the glass, and turned back for the picture. Otherwise nothing but gravity, the table and the other dice moves them. It's fair because dice that were held up close first fall down turning at random, before any tilt can work on them.
 4. `src/draw.ts` draws the dice at one moment, with WebGL. The looks are in its `DESIGNS` list. Each die's shadow has the outline of the die as the light sees it. While dice move it draws quickly; the last picture, when they lie still, takes a moment longer and is as sharp as the screen can show. A device that can't keep up gets lighter graphics for moving dice (`src/smooth.ts`): the page times its own pictures during a roll, and when too many come late, the next roll with that many dice is drawn with fewer details. A heap of dice is drawn smaller, so it's about as much work for the graphics chip as ten. The last picture stays as sharp as ever (`src/pixels.ts` decides how many pixels each picture gets), and after a week the finest graphics get another try. If the device takes the graphics chip away from the page (phones can do that in the background), the dice are drawn again as soon as it's back.
-5. `src/sound.ts` plays a knock for every hit, and `src/knock.ts` works out what it sounds like: a soft pat through a thick, wet cloth, or wood, stone, soil or grass to fit the scenery. Where a scenery has water (`src/spots.ts` knows where), a hit sounds wet, and a die that goes through a fire makes the flames whoosh and crackle (`src/flare.ts`). Two dice that hit each other make a short, dry click, softer or more muffled on some grounds. A D20 that came up 20 or 1 has its own sound, from `src/moment.ts`. There are no sound files. The recipes were tuned by measuring recordings of real dice. `src/sound.ts` also wakes the sound up when you come back from another tab or app, because Safari doesn't always do that by itself.
+5. `src/sound.ts` plays a knock for every hit, and `src/knock.ts` works out what it sounds like: a soft pat through a thick, wet cloth, or wood, stone, soil, grass or a rubbery mat to fit the scenery. Where a scenery has water (`src/spots.ts` knows where), a hit sounds wet, and a die that goes through a fire makes the flames whoosh and crackle (`src/flare.ts`). Two dice that hit each other make a short, dry click, softer or more muffled on some grounds. A D20 that came up 20 or 1 has its own sound, from `src/moment.ts`. There are no sound files. The recipes were tuned by measuring recordings of real dice. `src/sound.ts` also wakes the sound up when you come back from another tab or app, because Safari doesn't always do that by itself.
 
 | File | What it's for |
 | --- | --- |
@@ -84,8 +84,8 @@ A roll goes through the files in this order:
 | `src/limit.ts` | The limit on the number of dice, and bringing it back when many dice were too much for the page |
 | `src/smooth.ts` | Notices when a device can't draw the dice smoothly, and picks lighter graphics for it |
 | `src/pixels.ts` | How much bigger things are on a big screen, and how sharp the dice are drawn |
-| `src/scenery.ts` | The choice of background, with the matching sound of the dice and colour of an iPhone's status bar |
-| `src/knock.ts` | The recipes of what a hit sounds like: cloth, wood, stone, soil, grass and water, and the dry click of two dice |
+| `src/scenery.ts` | The choice of background, with the matching sound and bounce of the dice and colour of an iPhone's status bar |
+| `src/knock.ts` | The recipes of what a hit sounds like: cloth, wood, stone, soil, grass, a cutting mat and water, and the dry click of two dice |
 | `src/flare.ts` | The whoosh of a die that goes through a fire |
 | `src/spots.ts` | Where the water and the fires are in the sceneries |
 | `src/moved.ts` | Brings along what a browser saved when this page was still called Dice Play |
@@ -99,7 +99,7 @@ A roll goes through the files in this order:
 | `scripts/serve.mjs` | The small web server behind `npm start` |
 | `scripts/stamp.mjs` | Gives the website its version after compiling: a fingerprint of its files, so it changes by itself |
 | `scripts/make-pictures.mjs` | Makes the little dice pictures, the icons and the picture that chats show with a link to the page, from the real 3D dice |
-| `scripts/make-sceneries.mjs` | Makes the background pictures. They are drawn by code: `scenery-art.mjs` has the seven drawings, `scenery-kit.mjs` the tools for them (ink lines, stones, trees, light) |
+| `scripts/make-sceneries.mjs` | Makes the background pictures. They are drawn by code: `scenery-art.mjs` has the eight drawings, `scenery-kit.mjs` the tools for them (ink lines, stones, trees, light) |
 | `scripts/check-comments.mjs` | Checks that every function has a comment |
 | `test/sound.test.ts` | The tests of the sound coming back, with a pretend browser that behaves like Safari |
 | `test/dice.test.ts` | The tests of the dice and of the small choices the page makes |
@@ -111,7 +111,7 @@ A roll goes through the files in this order:
 
 To add a look, add an entry to `DESIGNS`, then run `scripts/make-pictures.mjs` (its first lines say how).
 
-To add a scenery, write a function that draws it in `scripts/scenery-art.mjs`, add its name to `SCENES` there, to `ALL` in `scripts/make-sceneries.mjs` and to `SCENERIES` in `src/scenery.ts` (with `edge`, the average colour along its top, and `knock`, what dice sound like on it), add its water and fires, if it has any, to `src/spots.ts`, then run `scripts/make-sceneries.mjs`.
+To add a scenery, write a function that draws it in `scripts/scenery-art.mjs`, add its name to `SCENES` there, to `ALL` in `scripts/make-sceneries.mjs` and to `SCENERIES` in `src/scenery.ts` (with `edge`, the average colour along its top, `knock`, what dice sound like on it, and `bounce` if they bounce less there than usual), add its water and fires, if it has any, to `src/spots.ts`, then run `scripts/make-sceneries.mjs`.
 
 ## License
 
