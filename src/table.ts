@@ -17,7 +17,7 @@ import { makeLimit } from './limit.js';
 import { makeSaved } from './saved.js';
 import { makeShake, REST } from './shake.js';
 import { makeSmooth } from './smooth.js';
-import { knockOf, type SceneryId } from './scenery.js';
+import { bounceOf, knockOf, type SceneryId } from './scenery.js';
 import { makeDiceSound } from './sound.js';
 import { hasFire, hasWater, isFire, isWater } from './spots.js';
 import { makeTilt, type Tilt } from './tilt.js';
@@ -85,7 +85,7 @@ export interface Table {
   choose(): void;
   /** Lays the chosen dice in the middle without a roll, their highest number up, ready to tap or grab. */
   lay(): void;
-  /** Says which scenery the dice roll on now: they sound like its ground, wet in its water, and stir up its fires. */
+  /** Says which scenery the dice roll on now: they sound like its ground and bounce as well as it lets them, wet in its water, and stir up its fires. */
   scenery(id: SceneryId): void;
 }
 
@@ -908,7 +908,7 @@ export function makeTable(el: HTMLElement): Table {
     limit.busy(types.length);
     const speed = el.clientHeight > el.clientWidth ? 20 : 16;
     // Several dice are thrown together and hit each other. (Without WebGL there are no edges to keep them in.)
-    const rolls = types.length > 1 ? rollDice(types, speed, v?.walls() || []) : [rollDie(types[0]!, speed)];
+    const rolls = types.length > 1 ? rollDice(types, speed, v?.walls() || [], Math.random, bounceOf(ground)) : [rollDie(types[0]!, speed, Math.random, undefined, bounceOf(ground))];
     // (Usually this is done already, see getReady. It has to be before the clock starts.)
     types.forEach((type, i) => v?.prepare(type, designById(looks[i])));
     // They are thrown from behind the viewer: start just before the first one comes into the picture.
@@ -941,7 +941,7 @@ export function makeTable(el: HTMLElement): Table {
     const m = closeness(t, now);
     if (m && m < 0.5) return; // (they are only just coming up, or still going down)
     const down = tilt.over(); // (the screen faces down)
-    const tumble = makeTumble(t.dice.map((d, i) => ({ type: d.type, motion: d.roll.motion(ages[i]! + d.roll.seconds), rests: ages[i]! >= 0, fair: t.rolled, ...(m ? floating(d, m, down) : {}) })), ready.walls(), tilt.lean(), Math.random, overhead.on() ? ready.glass() : null, down);
+    const tumble = makeTumble(t.dice.map((d, i) => ({ type: d.type, motion: d.roll.motion(ages[i]! + d.roll.seconds), rests: ages[i]! >= 0, fair: t.rolled, ...(m ? floating(d, m, down) : {}) })), ready.walls(), tilt.lean(), Math.random, overhead.on() ? ready.glass() : null, down, bounceOf(ground));
     if (flick) tumble.flick(flick);
     if (tumble.still()) return; // (all of them lie at that edge already)
     busy = true;
@@ -1163,7 +1163,7 @@ export function makeTable(el: HTMLElement): Table {
       return { type: d.type, motion: d.roll.motion(at), lying: at >= d.roll.seconds, flying: at < d.roll.touches };
     });
     live = null; // (from here on it's an ordinary throw)
-    const [roll, ...rest] = rollFromHand(h.type, { position: h.position, velocity, rotation: h.rotation }, v.walls(), Math.random, others);
+    const [roll, ...rest] = rollFromHand(h.type, { position: h.position, velocity, rotation: h.rotation }, v.walls(), Math.random, others, bounceOf(ground));
     const calm = lessMotion();
     t.dice.forEach((d, i) => {
       if (!rest[i]!.moved) return; // (nothing hits this one: it just lies there)

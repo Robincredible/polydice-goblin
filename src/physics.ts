@@ -304,7 +304,8 @@ export const STEP = 1 / 240; // seconds per physics step
 const KEEP = 2; // every 2nd step is kept in the recording (120 a second)
 const RATE = 1 / (STEP * KEEP);
 export const GRAVITY = 42;
-const BOUNCE = 0.42; // how much speed a hit on the table gives back
+/** How much of its speed a hit on the table gives back to a die. Some ground gives back less: `bounce` in src/scenery.ts. */
+export const BOUNCE = 0.42;
 const GRIP = 0.38; // friction with the table
 const DICE_BOUNCE = 0.55; // the same between two dice: hard plastic bounces better than a die on a table,
 const DICE_GRIP = 0.12; // and is smoother
@@ -339,7 +340,7 @@ function launchFromBehind(random: () => number, speed: number, heading = (random
 }
 
 /** One die that takes part in a throw. A die that is `lying` starts still and stays on its side: a hit pushes it over the table, but its number doesn't change. */
-interface Player { shape: Shape; start: Motion; lying?: boolean }
+interface Player { shape: Shape; start: Motion; lying?: boolean; bounce?: number }
 
 /** A die during the throw: how it moves now, and what is written down about it. */
 export interface Body {
@@ -365,6 +366,8 @@ export interface Body {
   pull: Vec3;
   /** How strong the table's friction is, and how fast a die that lies on it may slide along all the same (0 for a level table). */
   grip: number;
+  /** How much of its speed a hit on the table gives back. */
+  bounce: number;
   creep: { x: number; z: number };
 }
 
@@ -493,10 +496,10 @@ function rubTable(b: Body, r: Vec3, most: number) {
 }
 
 /** A die at the start of a throw. */
-export const makeBody = ({ shape, start, lying = false }: Player): Body => ({
+export const makeBody = ({ shape, start, lying = false, bounce = BOUNCE }: Player): Body => ({
   shape, lying, rests: lying, pos: start.position, vel: start.velocity, rot: start.rotation, spin: start.spin,
   corners: shape.corners.map((c) => rotate(start.rotation, c)),
-  still: 0, coming: true, leaning: 0, path: [], end: 0, impacts: [], touches: 0, moved: !lying, pull: [0, -GRAVITY, 0], grip: GRIP, creep: { x: 0, z: 0 },
+  still: 0, coming: true, leaning: 0, path: [], end: 0, impacts: [], touches: 0, moved: !lying, pull: [0, -GRAVITY, 0], grip: GRIP, bounce, creep: { x: 0, z: 0 },
 });
 /** Every two of these dice. */
 export const pairUp = (bodies: Body[]): Pair[] => bodies.flatMap((a, k) => bodies.slice(k + 1).map((b) => ({ a, b, gap: null })));
@@ -562,7 +565,7 @@ export function stepAll(bodies: Body[], all: Pair[], walls: Wall[], now: number)
   // The corners touching the table, and how fast each should leave it.
   const touching = bodies.flatMap((b) => (b.rests || b.lying || b.pos[1] > b.shape.reach + 0.004 ? [] : b.corners.filter((r) => b.pos[1] + r[1] < 0.004).map((r) => {
     const down = speedAt(b, r)[1];
-    return { b, r, leave: down < -1.2 ? -down * BOUNCE : 0, push: 0 };
+    return { b, r, leave: down < -1.2 ? -down * b.bounce : 0, push: 0 };
   })));
   const hits = new Map<Body, number>();
   for (const c of touching) c.b.touches ||= now;
@@ -771,14 +774,16 @@ const TRIES = 16;
  * The same trick turns the number that came up so it isn't upside down for the viewer. Throws
  * where it would still be too crooked are thrown again. That stays fair: which way a number
  * points has nothing to do with which number it is.
+ *
+ * `bounce` is how well the ground lets a die bounce, here and in the other throws below.
  */
-export function rollDie(type: DieType, speed = 15, random: () => number = Math.random, wanted?: number): Roll {
+export function rollDie(type: DieType, speed = 15, random: () => number = Math.random, wanted?: number, bounce = BOUNCE): Roll {
   const shape = shapeOf(type);
   let best: Roll | null = null;
   let crooked = 2;
   for (let i = 0; i < TRIES * 3; i++) {
     if (best && i >= TRIES) break;
-    const body = throwAll([{ shape, start: launchFromBehind(random, speed) }])?.[0];
+    const body = throwAll([{ shape, start: launchFromBehind(random, speed), bounce }])?.[0];
     if (!body) continue;
     const end = flatEnd(body);
     const top = topSide(shape, end);
@@ -796,6 +801,8 @@ export function rollDie(type: DieType, speed = 15, random: () => number = Math.r
 
 /** How far each die usually gets in a throw of several at a speed of 16: round ones roll on for longest. (A bit less far than alone, because hitting each other slows them down.) They start that far away, so they stop around the middle. */
 const TRAVEL: Record<DieType, number> = { d4: 8.5, d6: 12.6, d8: 11.3, d10: 16.2, d100: 16.2, d12: 19.4, d20: 16.8 };
+/** By how much shorter that gets when a hit on the table gives back 1 less (measured from 0.42 down to 0.2). */
+const SHORTER = 0.75;
 /** How many throws of several dice are tried until all of them have stopped in time. */
 const GROUP_TRIES = 30;
 
@@ -806,9 +813,9 @@ const GROUP_TRIES = 30;
  * It's as fair as a single die: each one starts turned at random, and a hit doesn't know what is
  * written on a side. The numbers that come up are turned the right way round for the viewer as in rollDie.
  */
-export function rollDice(types: DieType[], speed: number, walls: Wall[], random: () => number = Math.random): Roll[] {
-  // (Twice as fast gets a die three times as far.)
-  const far = ((speed / 16) ** 1.6 * types.reduce((n, type) => n + TRAVEL[type], 0)) / types.length;
+export function rollDice(types: DieType[], speed: number, walls: Wall[], random: () => number = Math.random, bounce = BOUNCE): Roll[] {
+  // (Twice as fast gets a die three times as far. Where it bounces less it stops sooner.)
+  const far = ((1 - SHORTER * (BOUNCE - bounce)) * (speed / 16) ** 1.6 * types.reduce((n, type) => n + TRAVEL[type], 0)) / types.length;
   // A handful leaves the hand two by two. A heap is about as wide as it's long, or the last dice would start very far away, but not wider than the table.
   const heap = types.length > HANDFUL;
   const room = 2 * Math.min(...walls.filter((w) => Math.abs(w.nx) > 0.7).map((w) => w.far));
@@ -823,7 +830,7 @@ export function rollDice(types: DieType[], speed: number, walls: Wall[], random:
       const side = places.length === 1 ? 0 : (place % across) * 2 - across + 1;
       const start = launchFromBehind(random, speed, heading - side * (heap ? 0.01 : 0.06) + (random() - 0.5) * 0.2);
       const back = far + (Math.floor(place / across) - Math.floor((types.length - 1) / across) / 2) * 2.3;
-      return { shape: shapeOf(type), start: { ...start, position: [side * 1.15 - Math.sin(heading) * back, start.position[1], Math.cos(heading) * back] } };
+      return { shape: shapeOf(type), bounce, start: { ...start, position: [side * 1.15 - Math.sin(heading) * back, start.position[1], Math.cos(heading) * back] } };
     });
     const bodies = throwAll(players, walls);
     if (bodies) return bodies.map((b) => { const top = topSide(b.shape, b.rot); return finish(b, undefined, swapSides(b.shape, top, top, flatEnd(b))); });
@@ -850,7 +857,7 @@ export interface Other { type: DieType; motion: Motion; lying: boolean; flying: 
  * number not being too crooked, as in rollDie. A die that is still in the air from an earlier throw
  * gets its number drawn again, because this throw may change its way.
  */
-export function rollFromHand(type: DieType, hand: { position: Vec3; velocity: Vec3; rotation: Quat }, walls: Wall[], random: () => number = Math.random, others: Other[] = []): Roll[] {
+export function rollFromHand(type: DieType, hand: { position: Vec3; velocity: Vec3; rotation: Quat }, walls: Wall[], random: () => number = Math.random, others: Other[] = [], bounce = BOUNCE): Roll[] {
   const shape = shapeOf(type);
   const fast = Math.hypot(hand.velocity[0], hand.velocity[2]);
   const k = fast > MAX_HAND ? MAX_HAND / fast : 1;
@@ -874,9 +881,9 @@ export function rollFromHand(type: DieType, hand: { position: Vec3; velocity: Ve
   for (let i = 0; i < TRIES * 3; i++) {
     if (best && i >= tries) break;
     const bodies = throwAll([{
-      shape,
+      shape, bounce,
       start: { position: hand.position, velocity: [vx, 3 + random() * 1.5, vz], spin: [vz * 0.7 + twist(), twist(), -vx * 0.7 + twist()], rotation: hand.rotation },
-    }, ...others.map((o): Player => ({ shape: shapeOf(o.type), start: going(o, i), lying: o.lying }))], walls);
+    }, ...others.map((o): Player => ({ shape: shapeOf(o.type), start: going(o, i), lying: o.lying, bounce }))], walls);
     if (!bodies) continue;
     const swaps = bodies.map((b, n) => { const end = flatEnd(b); return drawn[n] ? swapSides(b.shape, drawn[n], topSide(b.shape, end), end) : undefined; });
     const z = crookedness(mulQuat(flatEnd(bodies[0]!), swaps[0]!), drawn[0]!);

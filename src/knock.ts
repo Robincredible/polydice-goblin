@@ -17,7 +17,9 @@ interface Knock {
   bright: [soft: number, hard: number];
   /** How loud the click of two dice that hit each other is on this ground (1: as loud as anywhere). */
   pair: number;
-  /** Only for soft ground, such as a cloth, soil, grass or water: see addSoft. */
+  /** A hit here is always a single tap. Elsewhere a die often lands on two corners, one right behind the other, which on soft ground sounds like an echo. */
+  single?: true;
+  /** Only for soft ground, such as a cloth, a rubbery mat, soil, grass or water: see addSoft. */
   soft?: Soft;
 }
 
@@ -57,13 +59,13 @@ export const KNOCKS = {
   },
   /** Loose soil: a hit without a knock, that swells up softly and crumbles a little. Two dice are muffled here too. */
   soil: {
-    gain: 0.472, tick: [0, 0.8], bright: [1700, 4200], pair: 0.3,
+    gain: 0.472, tick: [0, 0.8], bright: [1700, 4200], pair: 0.3, single: true,
     bands: [[0.136, 8], [1.515, 5], [0.985, 3.5], [0, 2], [0, 1], [0, 1]],
     soft: { slow: 6, pat: [3, 11, 380], drops: 0, crumbs: { level: 2.98, ms: 24, high: 2800 }, muffle: 1900 },
   },
   /** Into water: no knock at all, but a soft splash and the round plop of a bubble. No scenery is all water: src/spots.ts says where it is. */
   water: {
-    gain: 0.327, tick: [0, 0.8], bright: [1500, 4200], pair: 0.45,
+    gain: 0.327, tick: [0, 0.8], bright: [1500, 4200], pair: 0.45, single: true,
     bands: [[0.25, 9], [0.12, 5], [0, 3], [0, 1.5], [0, 1], [0, 1]],
     soft: { slow: 2.5, pat: [1.2, 14, 1500], drops: 0.16, plop: [0.9, 20, 430, 900], muffle: 2600 },
   },
@@ -79,9 +81,15 @@ export const KNOCKS = {
   },
   /** Tall, damp grass: a soft pat without a knock, and the rustle of the blades. Two dice are muffled here too. */
   grass: {
-    gain: 0.497, tick: [0, 0.8], bright: [2800, 6500], pair: 0.3,
+    gain: 0.497, tick: [0, 0.8], bright: [2800, 6500], pair: 0.3, single: true,
     bands: [[0.162, 8], [0.781, 5], [0.352, 3.5], [0, 2], [0, 1], [0, 1]],
     soft: { slow: 5, pat: [2, 10, 420], drops: 0, rustle: { level: 0.254, ms: 24, high: 5000 }, muffle: 1900 },
+  },
+  /** A rubbery cutting mat of soft PVC: one short, dull thud. The plastic gives way a little, so there is no click in it, and nothing rings after it. Two dice are muffled here too. */
+  mat: {
+    gain: 0.225, tick: [0, 0.8], bright: [1200, 3000], pair: 0.32, single: true,
+    bands: [[0.836, 9], [1.479, 6], [1.149, 3.5], [0.522, 2], [0, 1], [0, 1]],
+    soft: { slow: 2, pat: [0.9, 9, 600], drops: 0, muffle: 2000 },
   },
   /** The glass of the screen, for dice that lie on it (see tumble.ts): a hard, bright click with hardly anything low in it. */
   glass: {
@@ -172,9 +180,8 @@ function addSoft(samples: Float32Array, start: number, hard: number, { slow, pat
 export function makeTake(id: KnockId, pair: boolean, random: () => number = Math.random): Float32Array<ArrayBuffer> {
   const k: Knock = KNOCKS[id];
   // When the die taps, and how hard: the hit itself, and often the next corner right behind it.
-  // (Not on soil or grass, or in water: there it sounds like an echo.)
   const taps: [at: number, level: number][] = [[0, 1]];
-  if (!k.soft?.crumbs && !k.soft?.rustle && !k.soft?.plop && random() < 0.6) taps.push([0.005 + random() * 0.009, 0.3 + random() * 0.4]);
+  if (!k.single && random() < 0.6) taps.push([0.005 + random() * 0.009, 0.3 + random() * 0.4]);
   const samples = new Float32Array(Math.ceil(RATE * 0.22));
   /** By how much a sound gets softer with each sample, if it dies away in about so many milliseconds. */
   const fade = (ms: number) => Math.exp(-1000 / (ms * RATE));

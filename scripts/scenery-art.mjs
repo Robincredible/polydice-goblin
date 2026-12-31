@@ -1,5 +1,5 @@
-// The seven sceneries, each drawn by its own function with the tools of scenery-kit.mjs. They are seen
-// from above, like the maps people play tabletop games on (Table is just the wood), and all of it is made up here: no picture is
+// The eight sceneries, each drawn by its own function with the tools of scenery-kit.mjs. They are seen
+// from above, like the maps people play tabletop games on (Table is just the wood, and Cutting mat what lies on it), and all of it is made up here: no picture is
 // loaded. Every scenery draws itself wide (for computers) or tall (for phones). The middle stays calm in
 // all of them, because the dice lie there.
 import { along, begin, blend, blob, box, bush, c, cloud, edges, fade, fill, fire, glow, grown, H, hatch, ink, inside, leaf, line, mix, moved, noise, patches, pick, pixels, planks, R, rock, rr, shadow, slab, smooth, straight, tree, vary, W, wash, wedge } from './scenery-kit.mjs';
@@ -1355,8 +1355,140 @@ export function tavern() {
   for (let i = 0; i < 40; i++) { const [a, d] = [rr(0, 6.3), rr(0.3, 1.5) * r]; glow(x + Math.cos(a) * d, y + Math.sin(a) * d - 20, rr(4, 8), '#ffc05a', 0.9); }
 }
 
+// ---------------------------------------------------------------- Cutting mat
+
+/** What is printed on the mat. */
+const PRINT = '#e3dbd6';
+
+/** Printed words or numbers: plain letters without serifs, as on every ruler. `turn` turns them. */
+function printed(text, x, y, size, { turn = 0, alpha = 0.8, align = 'center' } = {}) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(turn);
+  c.font = `${size}px Arial, Helvetica, sans-serif`;
+  c.textAlign = align;
+  c.textBaseline = 'middle';
+  c.fillStyle = fade(PRINT, alpha);
+  c.fillText(text, 0, 0);
+  c.restore();
+}
+/** A six-sided shape with a point up. `r`: from its middle to a corner. */
+const hexagon = (x, y, r) => Array.from({ length: 6 }, (_, i) => [x + r * Math.sin((i * Math.PI) / 3), y - r * Math.cos((i * Math.PI) / 3)]);
+/** A circle, or the piece of it between two angles, as a path. */
+function ring(x, y, rx, ry = rx, a0 = 0, a1 = 2 * Math.PI) { const p = new Path2D(); p.ellipse(x, y, rx, ry, 0, a0, a1); return p; }
+
+/**
+ * A green cutting mat: rubbery plastic with a fine grain, and on it a ruler, a grid of centimetres and shapes to cut along.
+ * A centimetre is as big as it would be next to real dice (a D20 is almost two of them wide).
+ */
+export function mat() {
+  const cm = tall() ? 100 : 150;
+  const [left, top] = tall() ? [130, 235] : [150, 195]; // (where the rulers meet: clear of the buttons at the top of the page)
+  const [right, bottom] = [W, H];
+  // The plastic: green, a bit uneven, with a fine pebbled grain that catches the light from the upper left.
+  pixels((x, y, rgb) => {
+    /** How high the grain is somewhere. */
+    const grain = (a, b) => noise(a / 3.4, b / 3.4, 3) + 0.5 * noise(a / 1.7, b / 1.7, 4);
+    const light = 1 + 0.17 * (grain(x + 1, y + 1.3) - grain(x, y)) + 0.05 * (noise(x / 1.2, y / 1.2, 5) - 0.5) + 0.14 * (cloud(x / 620, y / 620, 6, 3) - 0.5);
+    rgb[0] = 30 * light; rgb[1] = 96 * light; rgb[2] = 85 * light;
+  });
+
+  const [hx, hy, hr] = tall() ? [left + 4 * cm, top + 12.5 * cm, 3 * cm] : [left + 5 * cm, top + 5.5 * cm, 3 * cm];
+  const outside = new Path2D(); // (everywhere but in the largest hexagon, which has no grid in it)
+  outside.rect(0, 0, W, H);
+  outside.addPath(straight(hexagon(hx, hy, hr)));
+
+  // The grid, and the slanted lines and long arcs through it.
+  c.save();
+  c.beginPath();
+  c.rect(left, top, right - left, bottom - top);
+  c.clip();
+  c.clip(outside, 'evenodd');
+  for (let i = 0; left + i * cm < right; i++) line(straight([[left + i * cm, top], [left + i * cm, bottom]], false), fade(PRINT, i % 5 ? 0.42 : 0.66), i % 5 ? 2.4 : 3.2);
+  for (let i = 0; top + i * cm < bottom; i++) line(straight([[left, top + i * cm], [right, top + i * cm]], false), fade(PRINT, i % 5 ? 0.42 : 0.66), i % 5 ? 2.4 : 3.2);
+  const [ox, oy] = tall() ? [left, top + 10 * cm] : [left, top + 8 * cm]; // (where the slanted lines start)
+  for (const degrees of [30, 45, 60]) {
+    const a = (degrees * Math.PI) / 180;
+    line(straight([[ox, oy], [ox + 4000 * Math.cos(a), oy - 4000 * Math.sin(a)]], false), fade(PRINT, 0.55), 2.6);
+  }
+  const [ax, ay] = tall() ? [left + 4 * cm, top + 9 * cm] : [left + 11 * cm, top + 8 * cm]; // (the middle that the arcs go around)
+  for (const r of [3, 4, 5, 6]) line(ring(ax, ay, r * cm, r * cm, -Math.PI * 0.82, -Math.PI * 0.18), fade(PRINT, 0.5), 2.4);
+  c.restore();
+  for (const r of [3, 4, 5, 6]) {
+    // (Its size stands on a small gap in the arc.)
+    const [x, y] = [ax + r * cm * Math.cos(-Math.PI * 0.68), ay + r * cm * Math.sin(-Math.PI * 0.68)];
+    fill(ring(x, y, cm * 0.27, cm * 0.13), '#1e6055');
+    printed(`R${r * 10}`, x, y, cm * 0.19);
+  }
+
+  // The rulers: a mark for every millimetre, longer ones for 5 and 10, and a number at each centimetre.
+  /** One ruler. `at` gives the place so far along it, and so far out from its line. */
+  const ruler = (long, at) => {
+    const marks = new Path2D();
+    for (let mm = 0; (mm * cm) / 10 < long; mm++) {
+      const far = (mm * cm) / 10;
+      marks.moveTo(...at(far, 0));
+      marks.lineTo(...at(far, cm * (mm % 10 ? (mm % 5 ? 0.08 : 0.13) : 0.18)));
+      if (mm % 10 === 0) printed(String(mm), ...at(far, cm * 0.32), cm * (mm % 50 ? 0.17 : 0.21), { alpha: 0.85 });
+    }
+    line(marks, fade(PRINT, 0.75), 2);
+    line(straight([at(0, 0), at(long, 0)], false), fade(PRINT, 0.85), 3.4);
+  };
+  ruler(right - left, (far, out) => [left + far, top - out]);
+  ruler(bottom - top, (far, out) => [left - out, top + far]);
+
+  // Shapes to cut along: ovals under the ruler, hexagons inside each other, circles, and half a circle with angles.
+  /** Covers the grid with plain mat, for a shape that is printed over it. */
+  const clear = (path) => fill(path, 'rgba(30,96,85,.9)');
+  const ovals = tall() ? [1, 3, 5, 7] : [1, 3, 5, 7, 9, 11, 13];
+  ovals.forEach((k, i) => {
+    const [x, y] = [left + k * cm, top + cm * 0.5];
+    const path = ring(x, y, cm * 0.62, cm * 0.3);
+    clear(path);
+    line(path, fade(PRINT, 0.7), 2.6);
+    printed(`${18 + 2 * i} \u00d7 ${12 + i} mm`, x, y, cm * 0.17);
+  });
+  for (let i = 6; i > 0; i--) {
+    line(straight(hexagon(hx, hy, (hr * i) / 6)), fade(PRINT, 0.72), 3);
+    printed(String(i * 10), hx, hy + (hr * i) / 6 - cm * (i === 1 ? 0.5 : 0.2), cm * 0.19);
+  }
+  const circles = tall() ? [[5.5, 2, 0.8], [7, 2, 0.6], [0.75, 15, 0.4]] : [[9.5, 2.5, 0.45], [11, 2.5, 0.6], [12.75, 2.5, 0.75]];
+  for (const [u, v, r] of circles) {
+    const [x, y] = [left + u * cm, top + v * cm];
+    clear(ring(x, y, r * cm));
+    for (const part of [1, 0.5]) line(ring(x, y, r * part * cm), fade(PRINT, 0.7), 2.6);
+    line(straight([[x - r * cm * 1.15, y], [x + r * cm * 1.15, y]], false), fade(PRINT, 0.6), 2);
+    line(straight([[x, y - r * cm * 1.15], [x, y + r * cm * 1.15]], false), fade(PRINT, 0.6), 2);
+    printed(String(Math.round(r * 20)), x + r * cm * 0.72, y + r * cm * 0.28, cm * 0.15);
+  }
+  const [px, py, pr] = tall() ? [left + 4 * cm, top + 9 * cm, 2 * cm] : [ax, ay, 2 * cm];
+  clear(ring(px, py, pr, pr, Math.PI, 2 * Math.PI));
+  line(ring(px, py, pr, pr, Math.PI, 2 * Math.PI), fade(PRINT, 0.8), 3);
+  line(ring(px, py, pr * 0.42, pr * 0.42, Math.PI, 2 * Math.PI), fade(PRINT, 0.7), 2.4);
+  for (let a = 0; a <= 180; a += 5) {
+    const [x, y] = [-Math.cos((a * Math.PI) / 180), -Math.sin((a * Math.PI) / 180)];
+    const ten = a % 10 === 0;
+    line(straight([[px + x * pr * (a % 30 ? (ten ? 0.9 : 0.94) : 0.42), py + y * pr * (a % 30 ? (ten ? 0.9 : 0.94) : 0.42)], [px + x * pr, py + y * pr]], false), fade(PRINT, 0.65), 2);
+    if (a % 30 === 0 && a % 180) printed(String(a), px + x * pr * 1.1, py + y * pr * 1.1, cm * 0.17, { turn: ((a - 90) * Math.PI) / 180 });
+  }
+
+  // It has been used: thin cuts that closed again, a few of them deeper, and the print a bit worn.
+  for (let i = 0; i < 46; i++) {
+    const [x, y, l] = [rr(0, W), rr(0, H), rr(40, 420)];
+    const a = pick([0, Math.PI / 2, rr(0, 3.1)]) + rr(-0.03, 0.03);
+    const cut = [[x, y], [x + (Math.cos(a) * l) / 2 + rr(-2, 2), y + (Math.sin(a) * l) / 2 + rr(-2, 2)], [x + Math.cos(a) * l, y + Math.sin(a) * l]];
+    ink(moved(cut, 1, 1.4), { width: 1.6, colour: 'rgba(190,235,215,.16)', closed: false, shake: 0.2 });
+    ink(cut, { width: i % 6 ? 1.6 : 2.6, colour: 'rgba(4,30,26,.42)', closed: false, shake: 0.2 });
+  }
+  patches('#1e6055', { size: 170, from: 0.55, to: 0.85, alpha: 0.4, seed: 21 });
+
+  // The light of a lamp from above, and darker towards the edges, like the other sceneries.
+  glow(W * 0.46, H * 0.36, Math.max(W, H) * 0.62, '#ffe9d2', 0.42, 'soft-light');
+  edges('#0b1c20', 0.88, 0.42);
+}
+
 /** All of them, by the name of their file. The seed decides everything that is left to chance. */
-const SCENES = { map: [map, 11], forest: [forest, 5], town: [town, 23], dungeon: [dungeon, 8], temple: [temple, 14], table: [table, 31], tavern: [tavern, 6] };
+const SCENES = { map: [map, 11], forest: [forest, 5], town: [town, 23], dungeon: [dungeon, 8], temple: [temple, 14], table: [table, 31], tavern: [tavern, 6], mat: [mat, 9] };
 
 /** Draws a scenery on a new canvas: wide (2400 by 1500 units) or tall (960 by 1920), at `scale` pixels per unit. */
 export function draw(id, high, scale) {

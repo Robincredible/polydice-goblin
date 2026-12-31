@@ -280,8 +280,8 @@ noscript { position: fixed; inset: 0; display: grid; place-items: center; }
 .update button:hover { background: #e6e1ee; }
 .update button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .update button { animation: none; } }
-/* (On a wide page they stand on one row, above the card with the result. src/scenery.ts has the same width.) */
-@media (min-width: 1240px) and (min-height: 621px) { .scenery > div { grid-template-columns: repeat(8, calc(96 * var(--px))); } }
+/* (On a wide page they stand on one row, above the card with the result and beside the recent rolls, so they're a bit smaller. src/scenery.ts has the same width.) */
+@media (min-width: 1240px) and (min-height: 621px) { .scenery > div { grid-template-columns: repeat(9, calc(84 * var(--px))); } .scenery img { width: calc(84 * var(--px)); height: calc(52 * var(--px)); } }
 @media (max-height: 620px) and (orientation: landscape) { .scenery > div { grid-template-columns: repeat(4, 82px); } .scenery img { width: 82px; height: 51px; } }
 /* On a phone on its side the card is as high as the screen, so while it's there the button stands beside the two in the other corner. Those get
    shorter names, so all three fit next to the card. */
